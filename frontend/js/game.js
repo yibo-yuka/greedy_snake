@@ -323,8 +323,8 @@ class SnakeGame {
       });
     }
 
-    // Accelerate game tick
-    if (this.speed > MIN_SPEED) {
+    // Accelerate game tick (skipped in level mode via this._fixedSpeed = true)
+    if (!this._fixedSpeed && this.speed > MIN_SPEED) {
       const minSpd = this.gridSize <= 10 ? 80 : this.gridSize <= 15 ? 150 : 200;
       const step   = this.gridSize <= 10 ? 8  : 10;
       this.speed = Math.max(minSpd, this.speed - step);
@@ -636,7 +636,8 @@ class LevelSnakeGame extends SnakeGame {
   }
 
   _calcBaseSpeed(level) {
-    return Math.max(108, INIT_SPEED - (level - 1) * 8); // 150,142,134...
+    void level;             // speed is fixed in level mode — no per-level acceleration
+    return INIT_SPEED;      // always 150 ms/step
   }
 
   _genObstacles(level) {
@@ -709,7 +710,8 @@ class LevelSnakeGame extends SnakeGame {
 
   eatApple(pos) {
     if (this.transitioning) return;
-    super.eatApple(pos); // score, particles, speed, respawn apple
+    this._fixedSpeed = true;   // ensure parent eatApple never accelerates
+    super.eatApple(pos);       // score, particles, respawn apple
     this.applesThisLevel++;
     this._updateLevelHUD();
     if (this.applesThisLevel >= this.applesNeeded) this._onLevelComplete();

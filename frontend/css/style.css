@@ -1986,9 +1986,15 @@ html[data-theme="light"] #gameCanvas {
 .cs-base .cs-pts { color: var(--c-text2); }
 .cs-c1 .cs-pts   { color: #7fff50; }
 .cs-c2 .cs-pts   { color: #6eff2a; }
-.cs-c3 .cs-pts   { color: #55ff14; }
-.cs-c4 .cs-pts   { color: #39ff14; }
-.cs-c5 .cs-pts   { color: #ffd700; text-shadow: 0 0 8px rgba(255,215,0,0.5); }
+/* x8 and above: background is bright enough — use dark text for legibility */
+.cs-c3 .cs-pts   { color: #0d3d0d; }
+.cs-c4 .cs-pts   { color: #0a2e0a; }
+.cs-c5 .cs-pts   { color: #5a3800; }   /* dark amber on gold card */
+
+/* Darken the ×N label on the bright cards too */
+.cs-c3 .cs-label,
+.cs-c4 .cs-label,
+.cs-c5 .cs-label { color: rgba(0, 30, 0, 0.55); }
 
 .combo-arrow {
   color: var(--c-muted);
