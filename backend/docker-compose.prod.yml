@@ -53,6 +53,7 @@ services:
     volumes:
       - ./nginx/nginx.prod.conf:/etc/nginx/nginx.conf:ro
       - static_files:/static:ro
+      - ../frontend:/frontend:ro          # serve frontend + assetlinks.json
       - /etc/letsencrypt:/etc/letsencrypt:ro
       - /var/www/certbot:/var/www/certbot:ro
     depends_on:
