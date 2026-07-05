@@ -1,9 +1,10 @@
 {
+  "id": "/",
   "name": "Greedy Snake — 貪食蛇",
   "short_name": "貪食蛇",
   "description": "多模式貪食蛇 PWA 遊戲：無限模式、關卡模式、多人爬梯競速，跨平台可安裝",
-  "start_url": "./",
-  "scope": "./",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "fullscreen", "minimal-ui", "browser"],
   "background_color": "#050510",
@@ -37,13 +38,35 @@
       "purpose": "any"
     }
   ],
-  "screenshots": [],
+  "screenshots": [
+    {
+      "src": "./assets/screenshots/home.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "主選單"
+    },
+    {
+      "src": "./assets/screenshots/gameplay.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "遊戲中"
+    },
+    {
+      "src": "./assets/screenshots/gameover.png",
+      "sizes": "1080x1920",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "遊戲結束"
+    }
+  ],
   "shortcuts": [
     {
       "name": "無限模式",
       "short_name": "無限",
       "description": "直接開始無限模式",
-      "url": "./?mode=infinite",
+      "url": "/?mode=infinite",
       "icons": [{ "src": "./assets/icons/icon-192.png", "sizes": "192x192" }]
     }
   ],
