@@ -1,0 +1,29 @@
+[
+  {
+    "model": "leaderboard.gamemode",
+    "pk": 1,
+    "fields": {
+      "name": "infinite",
+      "display_name": "\u7121\u9650\u6a21\u5f0f",
+      "is_active": true
+    }
+  },
+  {
+    "model": "leaderboard.gamemode",
+    "pk": 2,
+    "fields": {
+      "name": "level",
+      "display_name": "\u95dc\u5361\u6a21\u5f0f",
+      "is_active": true
+    }
+  },
+  {
+    "model": "leaderboard.gamemode",
+    "pk": 3,
+    "fields": {
+      "name": "ladder",
+      "display_name": "\u722c\u68af\u6a21\u5f0f",
+      "is_active": true
+    }
+  }
+]
