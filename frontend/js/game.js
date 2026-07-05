@@ -1255,6 +1255,27 @@ class App {
     document.getElementById('btnRulesBack')?.addEventListener('click', () => {
       this.showScreen('home');
     });
+
+    // Rules mode tab switcher
+    document.querySelectorAll('.rules-mode-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        // Deactivate all tabs and hide all panels
+        document.querySelectorAll('.rules-mode-tab').forEach(t => {
+          t.classList.remove('active');
+          t.setAttribute('aria-selected', 'false');
+        });
+        document.querySelectorAll('.rules-mode-panel').forEach(p => {
+          p.style.display = 'none';
+        });
+        // Activate clicked tab and matching panel
+        tab.classList.add('active');
+        tab.setAttribute('aria-selected', 'true');
+        const panelId = tab.dataset.panel;
+        const panel = document.getElementById(panelId);
+        if (panel) { panel.style.display = ''; }
+      });
+    });
+
     document.querySelectorAll('.theme-option').forEach(btn => {
       btn.addEventListener('click', () => this._applyTheme(btn.dataset.theme));
     });

@@ -1909,6 +1909,62 @@ html[data-theme="light"] #gameCanvas {
   margin-bottom: 12px;
 }
 
+/* Mode tab switcher inside rules section */
+.rules-mode-section { padding-bottom: 4px; }
+
+.rules-mode-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.rules-mode-tab {
+  padding: 7px 18px;
+  border-radius: 20px;
+  border: 1px solid var(--c-border);
+  background: transparent;
+  color: var(--c-text2);
+  font-family: var(--f-head);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s, border-color 0.18s;
+  letter-spacing: 0.03em;
+}
+
+.rules-mode-tab:hover {
+  background: rgba(57, 255, 20, 0.07);
+  border-color: rgba(57, 255, 20, 0.35);
+  color: var(--c-text);
+}
+
+.rules-mode-tab.active {
+  background: rgba(57, 255, 20, 0.14);
+  border-color: rgba(57, 255, 20, 0.55);
+  color: var(--c-green);
+}
+
+.rules-mode-panel {
+  animation: fadePanel 0.2s ease;
+}
+
+@keyframes fadePanel {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+html[data-theme="light"] .rules-mode-tab:hover {
+  background: rgba(46, 125, 26, 0.08);
+  border-color: rgba(46, 125, 26, 0.35);
+}
+
+html[data-theme="light"] .rules-mode-tab.active {
+  background: rgba(46, 125, 26, 0.14);
+  border-color: rgba(46, 125, 26, 0.5);
+  color: var(--c-green);
+}
+
 .rules-list {
   list-style: none;
   padding: 0;
