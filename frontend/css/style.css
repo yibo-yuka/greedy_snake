@@ -2039,15 +2039,18 @@ html[data-theme="light"] .rules-mode-tab.active {
 .cs-c4    { background: rgba(57,255,20,0.22);  border-color: rgba(57,255,20,0.55); }
 .cs-c5    { background: rgba(57,255,20,0.30);  border-color: rgba(57,255,20,0.70); }
 
-.cs-base .cs-pts { color: var(--c-text2); }
-.cs-c1 .cs-pts   { color: #7fff50; }
-.cs-c2 .cs-pts   { color: #6eff2a; }
+.cs-base .cs-pts { color: #ffffff; }
+.cs-c1 .cs-pts   { color: #ffffff; }
+.cs-c2 .cs-pts   { color: #ffffff; }
 /* x8 and above: background is bright enough — use white text for legibility */
 .cs-c3 .cs-pts   { color: #ffffff; }
 .cs-c4 .cs-pts   { color: #ffffff; }
 .cs-c5 .cs-pts   { color: #ffffff; }
 
-/* Labels: semi-transparent white on all bright cards */
+/* Labels: semi-transparent white on all cards */
+.cs-base .cs-label,
+.cs-c1 .cs-label,
+.cs-c2 .cs-label { color: rgba(255, 255, 255, 0.72); }
 .cs-c3 .cs-label,
 .cs-c4 .cs-label,
 .cs-c5 .cs-label { color: rgba(255, 255, 255, 0.72); }
