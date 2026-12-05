@@ -4,14 +4,13 @@
  * Architecture:
  *   Particle       — visual effects (eat / death)
  *   SnakeGame      — canvas renderer + game logic
+ *   LevelSnakeGame — level progression + obstacles
  *   App            — screen manager & event orchestrator
  *
  * Game loop design:
  *   setInterval  → game logic ticks (speed-controlled)
  *   requestAnimationFrame → canvas rendering (60fps)
  */
-
-import { getLeaderboard, submitScore, isBackendOnline } from './api.js';
 
 'use strict';
 
@@ -21,7 +20,6 @@ import { getLeaderboard, submitScore, isBackendOnline } from './api.js';
 const GRID_SIZE     = 20;
 const INIT_SPEED    = 150;   // ms per logic tick
 const MIN_SPEED     = 68;    // fastest tick
-const SPEED_STEP    = 2;     // ms shaved per apple eaten
 const SCORE_APPLE   = 10;
 
 const DIR = Object.freeze({
@@ -31,20 +29,9 @@ const DIR = Object.freeze({
   RIGHT: { x:  1, y:  0 },
 });
 
-// Nickname random generation (Traditional Chinese)
-const NICK_ADJ = ['神秘', '傳說', '無敵', '瘋狂', '超級', '閃電', '暗影', '幻影', '究極', '永恆', '孤獨', '無名'];
-const NICK_NON = ['玩家', '蛇神', '勇者', '獵手', '大師', '冠軍', '劍士', '巫師', '蛇王', '英雄', '戰士', '怪客'];
-
 /* ==========================================================
    Utilities
    ========================================================== */
-function randomNickname() {
-  const a = NICK_ADJ[Math.floor(Math.random() * NICK_ADJ.length)];
-  const n = NICK_NON[Math.floor(Math.random() * NICK_NON.length)];
-  const d = String(Math.floor(Math.random() * 9000) + 1000);
-  return `${a}${n}#${d}`;
-}
-
 /** Cross-browser rounded rectangle (fallback for old Safari) */
 function roundRect(ctx, x, y, w, h, r) {
   if (ctx.roundRect) {
@@ -93,11 +80,9 @@ class Particle {
     this.life    = this.maxLife;
 
     if (type === 'eat') {
-      // Green to yellow-green
       const h = 88 + Math.random() * 55;
       this.color = `hsl(${h},100%,62%)`;
     } else {
-      // Mix of green and orange/red for dramatic death
       this.color = Math.random() > 0.45
         ? `hsl(${95 + Math.random() * 45},100%,58%)`
         : `hsl(${Math.random() * 30},100%,62%)`;
@@ -154,7 +139,7 @@ class SnakeGame {
     // Visual
     this.particles  = [];
     this.deathParts = [];
-    this.applePhase = 0;   // pulsing timer
+    this.applePhase = 0;
 
     // Flags
     this.running  = false;
@@ -197,9 +182,9 @@ class SnakeGame {
     this.particles  = [];
     this.deathParts = [];
     this.dying    = false;
-    this.turnsSinceApple = 0;   // turns since last apple (combo counter)
-    this.comboStreak     = 0;   // consecutive combo apples
-    this.comboLabels     = [];  // floating score text
+    this.turnsSinceApple = 0;
+    this.comboStreak     = 0;
+    this.comboLabels     = [];
     this.spawnApple();
   }
 
@@ -250,8 +235,6 @@ class SnakeGame {
   update() {
     if (!this.running || this.paused || this.dying) return;
 
-    // Track actual direction changes here (not in setDirection) to avoid
-    // VirtualJoystick calling setDirection many times per tick double-counting.
     const prevX = this.dir.x, prevY = this.dir.y;
     this.dir = { ...this.nextDir };
     if (this.dir.x !== prevX || this.dir.y !== prevY) {
@@ -292,15 +275,12 @@ class SnakeGame {
   eatApple(pos) {
     this.applesEaten++;
 
-    // ── Combo streak ──────────────────────────────────────────
-    // activeStreak=0 → base pts; 1 → ×2; 2 → ×4 …
     const base         = this._getAppleScore();
     const withinOne    = this.turnsSinceApple <= 1;
     const activeStreak = withinOne ? this.comboStreak : 0;
     const pts          = base * Math.pow(2, activeStreak);
     this.score        += pts;
 
-    // Chain broken → reset to 1; max combo depth = 5 (×32 = 320), then wraps back to 1
     this.comboStreak     = withinOne ? (this.comboStreak >= 5 ? 1 : this.comboStreak + 1) : 1;
     this.turnsSinceApple = 0;
 
@@ -319,7 +299,7 @@ class SnakeGame {
         text:    `+${pts}`,
         opacity: 1.0,
         vy:      -1.6,
-        size:    Math.min(activeStreak, 4),   // visual weight by streak depth
+        size:    Math.min(activeStreak, 4),
       });
     }
 
@@ -339,7 +319,6 @@ class SnakeGame {
     this.dying = true;
     clearInterval(this.tickId);
 
-    // Explode snake into particles
     this.snake.forEach(seg => {
       const cx = (seg.x + 0.5) * this.cellSize;
       const cy = (seg.y + 0.5) * this.cellSize;
@@ -348,7 +327,6 @@ class SnakeGame {
       }
     });
 
-    // Transition to game over screen after explosion settles
     setTimeout(() => {
       this.running = false;
       window.snakeApp?.showGameOver(this.score, this.applesEaten, this.prevHighScore);
@@ -360,7 +338,7 @@ class SnakeGame {
     if (!el) return;
     el.textContent = this.score;
     el.classList.remove('score-pop');
-    void el.offsetWidth; // Trigger reflow to restart animation
+    void el.offsetWidth;
     el.classList.add('score-pop');
 
     const hi = parseInt(localStorage.getItem('snake_highscore') || '0');
@@ -378,7 +356,7 @@ class SnakeGame {
   /* ── Rendering ─────────────────────────────── */
   startRender() {
     const frame = () => {
-      if (this.rafId !== null) { // Still active
+      if (this.rafId !== null) {
         this.draw();
         this.rafId = requestAnimationFrame(frame);
       }
@@ -423,7 +401,7 @@ class SnakeGame {
       this.drawApple(pulse);
     }
 
-    // Hook for subclass extras (obstacles, etc.) — drawn before particles & snake
+    // Hook for subclass extras (obstacles, etc.)
     this.drawExtras();
 
     // Particles
@@ -431,7 +409,7 @@ class SnakeGame {
     this.deathParts = this.deathParts.filter(p => p.update());
     [...this.particles, ...this.deathParts].forEach(p => p.draw(ctx));
 
-    // Snake (fade out during death)
+    // Snake
     if (!this.dying || this.deathParts.length > 0) {
       this.drawSnake();
     }
@@ -469,11 +447,9 @@ class SnakeGame {
 
     ctx.save();
 
-    // Outer glow
     ctx.shadowColor = 'rgba(255,34,68,0.85)';
     ctx.shadowBlur  = 14;
 
-    // Body gradient
     const g = ctx.createRadialGradient(cx - r * .28, cy - r * .32, r * .04, cx, cy, r);
     g.addColorStop(0,   '#ff7a99');
     g.addColorStop(0.6, '#ff2244');
@@ -483,7 +459,6 @@ class SnakeGame {
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fill();
 
-    // Shine highlight
     ctx.shadowBlur = 0;
     ctx.globalAlpha = 0.52;
     const sh = ctx.createRadialGradient(cx - r*.32, cy - r*.36, 0, cx - r*.15, cy - r*.17, r*.56);
@@ -495,7 +470,6 @@ class SnakeGame {
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    // Stem
     ctx.strokeStyle = '#6b4423';
     ctx.lineWidth   = Math.max(1.5, c * 0.056);
     ctx.lineCap     = 'round';
@@ -504,7 +478,6 @@ class SnakeGame {
     ctx.quadraticCurveTo(cx + r * .48, cy - r * 1.22, cx + r * .12, cy - r * 1.62);
     ctx.stroke();
 
-    // Leaf
     ctx.fillStyle   = '#2ecc40';
     ctx.shadowColor = '#39ff14';
     ctx.shadowBlur  = 6;
@@ -522,9 +495,7 @@ class SnakeGame {
   drawSnake() {
     const { ctx, cellSize: c, snake, dir } = this;
     const len = snake.length;
-    const light = document.documentElement.getAttribute('data-theme') === 'light';
 
-    // Draw from tail to head so head renders on top
     for (let i = len - 1; i >= 0; i--) {
       const seg    = snake[i];
       const t      = i / Math.max(len - 1, 1);
@@ -532,13 +503,11 @@ class SnakeGame {
 
       ctx.save();
 
-      // Death fade-out
       if (this.dying) {
         const progress = 1 - (this.deathParts.length / Math.max(len * 3, 1));
         ctx.globalAlpha = Math.max(0, 1 - progress * 1.6);
       }
 
-      // Color: head vivid → tail dark (same in both themes)
       if (isHead) {
         ctx.fillStyle   = '#39ff14';
         ctx.shadowColor = '#39ff14';
@@ -551,7 +520,6 @@ class SnakeGame {
         ctx.shadowBlur  = 4;
       }
 
-      // Draw segment (inset slightly for visual gap)
       const inset = c * 0.09;
       const x     = seg.x * c + inset;
       const y     = seg.y * c + inset;
@@ -561,7 +529,6 @@ class SnakeGame {
       roundRect(ctx, x, y, w, w, rad);
       ctx.fill();
 
-      // ─── Head details ───────────────────────────
       if (isHead) {
         ctx.shadowBlur = 0;
         const eyeR   = c * 0.09;
@@ -575,16 +542,15 @@ class SnakeGame {
         else if (dir.y === -1) { ex1=hx-eyeOff; ey1=hy-c*.07; ex2=hx+eyeOff; ey2=hy-c*.07; }
         else                   { ex1=hx-eyeOff; ey1=hy+c*.07; ex2=hx+eyeOff; ey2=hy+c*.07; }
 
-        // Sclera
         ctx.fillStyle = '#e8f5e9';
-        ctx.beginPath(); ctx.arc(ex1, ey1, eyeR,       0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(ex2, ey2, eyeR,       0, Math.PI * 2); ctx.fill();
-        // Pupil
+        ctx.beginPath(); ctx.arc(ex1, ey1, eyeR, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(ex2, ey2, eyeR, 0, Math.PI * 2); ctx.fill();
+
         ctx.fillStyle = '#071a07';
         const pR = eyeR * .52;
         ctx.beginPath(); ctx.arc(ex1 + pR*.1, ey1 + pR*.1, pR, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.arc(ex2 + pR*.1, ey2 + pR*.1, pR, 0, Math.PI * 2); ctx.fill();
-        // Gleam
+
         ctx.fillStyle = 'rgba(255,255,255,0.82)';
         const gR = pR * .38;
         ctx.beginPath(); ctx.arc(ex1 - pR*.22, ey1 - pR*.22, gR, 0, Math.PI * 2); ctx.fill();
@@ -611,7 +577,6 @@ class LevelSnakeGame extends SnakeGame {
     this.transitioning   = false;
   }
 
-  // ── Override spawnApple: also exclude obstacle cells ──────
   spawnApple() {
     const occupiedSnake = new Set(this.snake.map(s => `${s.x},${s.y}`));
     const occupiedObs   = new Set((this.obstacles || []).map(o => `${o.x},${o.y}`));
@@ -630,14 +595,13 @@ class LevelSnakeGame extends SnakeGame {
     this.apple = pos;
   }
 
-  // ── Config ─────────────────────────────────────
   _calcApplesNeeded(level) {
-    return Math.min(3 + level * 2, 15); // 5,7,9,11,13,15,15...
+    return Math.min(3 + level * 2, 15);
   }
 
   _calcBaseSpeed(level) {
-    void level;             // speed is fixed in level mode — no per-level acceleration
-    return INIT_SPEED;      // always 150 ms/step
+    void level;
+    return INIT_SPEED;
   }
 
   _genObstacles(level) {
@@ -654,14 +618,13 @@ class LevelSnakeGame extends SnakeGame {
       attempts++;
       const x = Math.floor(Math.random() * this.gridSize);
       const y = Math.floor(Math.random() * this.gridSize);
-      if (Math.abs(x - mid) <= 2 && Math.abs(y - mid) <= 2) continue; // keep spawn clear
+      if (Math.abs(x - mid) <= 2 && Math.abs(y - mid) <= 2) continue;
       const k = `${x},${y}`;
       if (!blocked.has(k)) { blocked.add(k); obs.push({ x, y }); }
     }
     return obs;
   }
 
-  // ── Lifecycle ──────────────────────────────────
   reset() {
     super.reset();
     this.currentLevel    = 1;
@@ -680,7 +643,6 @@ class LevelSnakeGame extends SnakeGame {
     this._updateLevelHUD();
   }
 
-  // ── Override update: obstacle collision + turn tracking ────
   update() {
     if (!this.running || this.paused || this.dying || this.transitioning) return;
     const prevX = this.dir.x, prevY = this.dir.y;
@@ -703,21 +665,19 @@ class LevelSnakeGame extends SnakeGame {
     }
   }
 
-  /** Level-scaled apple score: base +5 pts per level starting from level 3 */
   _getAppleScore() {
     return SCORE_APPLE + Math.max(0, this.currentLevel - 2) * 5;
   }
 
   eatApple(pos) {
     if (this.transitioning) return;
-    this._fixedSpeed = true;   // ensure parent eatApple never accelerates
-    super.eatApple(pos);       // score, particles, respawn apple
+    this._fixedSpeed = true;
+    super.eatApple(pos);
     this.applesThisLevel++;
     this._updateLevelHUD();
     if (this.applesThisLevel >= this.applesNeeded) this._onLevelComplete();
   }
 
-  // ── Override _syncHUD: use level high score ────
   _syncHUD() {
     const el = document.getElementById('scoreDisplay');
     if (el) {
@@ -746,7 +706,6 @@ class LevelSnakeGame extends SnakeGame {
     this.levelBonus += bonus;
     this.score      += bonus;
 
-    // Store high score after bonus
     const hi = parseInt(localStorage.getItem('snake_hs_level') || '0');
     if (this.score > hi) localStorage.setItem('snake_hs_level', String(this.score));
     const scoreEl = document.getElementById('scoreDisplay');
@@ -754,7 +713,6 @@ class LevelSnakeGame extends SnakeGame {
     const bestEl = document.getElementById('bestDisplay');
     if (bestEl) bestEl.textContent = Math.max(this.score, hi);
 
-    // Confetti burst
     const W = this.canvas.width;
     for (let i = 0; i < 40; i++) {
       this.particles.push(new Particle(
@@ -773,7 +731,6 @@ class LevelSnakeGame extends SnakeGame {
     this.applesThisLevel = 0;
     this.speed           = this._calcBaseSpeed(this.currentLevel);
 
-    // Reset snake to centre
     const mid = Math.floor(this.gridSize / 2);
     this.snake   = [
       { x: mid + 2, y: mid }, { x: mid + 1, y: mid }, { x: mid, y: mid },
@@ -788,7 +745,6 @@ class LevelSnakeGame extends SnakeGame {
     this._updateLevelHUD();
   }
 
-  // ── Override drawExtras: obstacles ─────────────
   drawExtras() {
     if (!this.obstacles.length) return;
     const { ctx, cellSize: c } = this;
@@ -823,7 +779,6 @@ class LevelSnakeGame extends SnakeGame {
     ctx.restore();
   }
 
-  // ── HUD helpers ────────────────────────────────
   _updateLevelHUD() {
     const lv = document.getElementById('levelDisplay');
     const pr = document.getElementById('appleProgress');
@@ -831,20 +786,10 @@ class LevelSnakeGame extends SnakeGame {
     if (pr) pr.textContent = `🍎 ${this.applesThisLevel} / ${this.applesNeeded}`;
   }
 
-  // ── Capture level on death ─────────────────────
   triggerDeath() {
     window.snakeApp?._setCurrentLevel(this.currentLevel);
     super.triggerDeath();
   }
-}
-
-/** XSS-safe HTML entity escaper */
-function _escHtml(str) {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 /* ==========================================================
@@ -852,16 +797,12 @@ function _escHtml(str) {
    ========================================================== */
 class App {
   constructor() {
-    this.game          = null;
-    this.currentScreen = 'home';
-    this.nickname      = localStorage.getItem('snake_nickname');
-    this.pendingMode   = null;
-    this.currentMode   = 'infinite';
+    this.game           = null;
+    this.currentScreen  = 'home';
+    this.currentMode    = 'infinite';
     this._gameOverLevel = null;
-    this.gridSize      = parseInt(localStorage.getItem('snake_grid_size') || '20');
-    this.lbMode        = 'infinite';   // active leaderboard mode tab
-    this.lbSortBy      = 'score';      // active leaderboard sort tab
-    this.theme         = localStorage.getItem('snake_theme') || 'dark';
+    this.gridSize       = parseInt(localStorage.getItem('snake_grid_size') || '20');
+    this.theme          = localStorage.getItem('snake_theme') || 'dark';
 
     this._applyTheme(this.theme, false);
     this._bindAll();
@@ -871,17 +812,16 @@ class App {
 
   /* ── Theme ─────────────────────────────────── */
   _applyTheme(theme, animate = true) {
+    void animate;
     this.theme = theme;
     localStorage.setItem('snake_theme', theme);
     document.documentElement.setAttribute('data-theme', theme);
 
-    // Update radio state in settings
     document.querySelectorAll('.theme-option').forEach(btn => {
       const active = btn.dataset.theme === theme;
       btn.setAttribute('aria-checked', String(active));
     });
 
-    // PWA theme-color meta
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.content = theme === 'light' ? '#f5ede0' : '#39ff14';
   }
@@ -899,71 +839,24 @@ class App {
     }
     this.currentScreen = id;
 
-    // The joystick container has pointer-events:auto which penetrates
-    // #screen-game's pointer-events:none and blocks touches on the home
-    // screen below it (e.g. leaderboard sort tabs in portrait mode).
-    // Always hide it when we leave the game screen.
     if (id !== 'game') {
       const mc = document.getElementById('mobileControls');
       if (mc) mc.style.display = 'none';
     }
   }
 
-  /* ── Nickname helpers ──────────────────────── */
-  _setNick(name, isGuest = false) {
-    this.nickname = name;
-    localStorage.setItem('snake_nickname', name);
-    localStorage.setItem('snake_is_guest', isGuest ? '1' : '0');
-  }
-
   _refreshHome() {
-    const nick = document.getElementById('displayNickname');
-    const hi   = document.getElementById('displayHighScore');
-    if (nick) nick.textContent = this.nickname || '訪客';
-    // Only show scores confirmed by the global leaderboard backend
-    const infHi   = parseInt(localStorage.getItem('snake_global_hs_infinite') || '0');
-    const levelHi = parseInt(localStorage.getItem('snake_global_hs_level')    || '0');
+    const hi = document.getElementById('displayHighScore');
+    if (!hi) return;
+    const infHi   = parseInt(localStorage.getItem('snake_highscore') || '0');
+    const levelHi = parseInt(localStorage.getItem('snake_hs_level')  || '0');
     const best    = Math.max(infHi, levelHi);
-    if (hi) hi.textContent = best > 0 ? best : '—';
-    this.refreshLeaderboard();
-  }
-
-  _openNickScreen() {
-    const input   = document.getElementById('nicknameInput');
-    const counter = document.getElementById('nicknameCounter');
-    if (input) {
-      input.value = this.nickname || '';
-      if (counter) counter.textContent = `${input.value.length} / 16`;
-    }
-    this.showScreen('nickname');
-    // Focus after transition
-    setTimeout(() => input?.focus(), 350);
-  }
-
-  _confirmNick() {
-    const input = document.getElementById('nicknameInput');
-    const val   = (input?.value || '').trim();
-    if (val.length < 2) {
-      input?.classList.add('shake');
-      setTimeout(() => input?.classList.remove('shake'), 480);
-      return;
-    }
-    this._setNick(val, false);
-    this._afterNick();
-  }
-
-  _afterNick() {
-    if (this.pendingMode) {
-      this.startGame(this.pendingMode);
-    } else {
-      this._refreshHome();
-      this.showScreen('home');
-    }
+    hi.textContent = best > 0 ? best : '0';
   }
 
   /* ── Game Flow ─────────────────────────────── */
   startGame(mode = 'infinite') {
-    this.currentMode   = mode;
+    this.currentMode    = mode;
     this._gameOverLevel = null;
     this.showScreen('game');
 
@@ -991,16 +884,13 @@ class App {
     if (mobileCtrl) mobileCtrl.style.display = isMobile ? 'flex' : 'none';
 
     // Pause overlay + level complete overlay reset
-    const overlayIds = ['pauseOverlay', 'levelCompleteOverlay'];
-    overlayIds.forEach(id => {
+    ['pauseOverlay', 'levelCompleteOverlay'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.style.display = 'none';
     });
 
-    // Stop previous game
     if (this.game) this.game.stop();
 
-    // Create appropriate game instance
     this.game = mode === 'level' ? new LevelSnakeGame(this.gridSize) : new SnakeGame(this.gridSize);
     this.game.init();
 
@@ -1017,7 +907,6 @@ class App {
     const ov = el('levelCompleteOverlay');
     if (ov) ov.style.display = 'flex';
 
-    // Auto-advance after 2.6s
     setTimeout(() => {
       if (ov) ov.style.display = 'none';
       if (this.game instanceof LevelSnakeGame) this.game.advanceLevel();
@@ -1029,6 +918,7 @@ class App {
   }
 
   showGameOver(score, apples, _prevHighScore) {
+    void _prevHighScore;
     const isLevel  = this.currentMode === 'level';
     const scoreKey = isLevel ? 'snake_hs_level'        : 'snake_highscore';
     const appleKey = isLevel ? 'snake_hs_level_apples' : 'snake_hs_inf_apples';
@@ -1044,184 +934,43 @@ class App {
     const isNewRatio  = ratio  > 0 && ratio  > prevRatio;
     const isNewRec    = isNewScore || isNewApples || isNewRatio;
 
-    // Persist each record independently
     if (isNewScore)  localStorage.setItem(scoreKey,  String(score));
     if (isNewApples) localStorage.setItem(appleKey,  String(apples));
     if (isNewRatio)  localStorage.setItem(ratioKey,  ratio.toFixed(4));
 
     const el = (id) => document.getElementById(id);
-    el('gameoverNickname').textContent = this.nickname || '玩家';
-    el('finalScore').textContent       = score;
-    el('finalBest').textContent        = Math.max(score, prevScore);
+    if (el('finalScore')) el('finalScore').textContent = score;
+    if (el('finalBest'))  el('finalBest').textContent  = Math.max(score, prevScore);
 
-    if (isLevel && this._gameOverLevel) {
-      el('finalApples').textContent = `${apples}顆 · Lv.${this._gameOverLevel}`;
-    } else {
-      el('finalApples').textContent = apples;
+    const finalApplesEl = el('finalApples');
+    if (finalApplesEl) {
+      if (isLevel && this._gameOverLevel) {
+        finalApplesEl.textContent = `${apples}顆 · Lv.${this._gameOverLevel}`;
+      } else {
+        finalApplesEl.textContent = apples;
+      }
     }
 
     const badge = el('newRecordBadge');
     if (badge) badge.style.display = isNewRec ? 'block' : 'none';
 
-    const submitRow  = el('submitRow');
-    const submitBtn  = el('btnSubmitScore');
-    const submitHint = el('submitHint');
-    if (submitRow) {
-      const isOffline = !window.SNAKE_CONFIG?.apiUrl;
-      // Always show if online — let backend decide if it’s a new record
-      submitRow.style.display = (score > 0 && !isOffline) ? 'flex' : 'none';
-      if (submitBtn)  { submitBtn.disabled = false; submitBtn.textContent = '🌍 提交到全球排行榜'; }
-      if (submitHint) submitHint.textContent = '';
-    }
-
-    this._lastGameResult = { score, apples, level: this._gameOverLevel };
-
     this.showScreen('gameover');
     this._refreshHome();
   }
 
-  /** Submit last game result to global leaderboard */
-  async handleSubmitScore() {
-    const btn  = document.getElementById('btnSubmitScore');
-    const hint = document.getElementById('submitHint');
-    if (!btn || !this._lastGameResult || !this.nickname) return;
-
-    btn.disabled   = true;
-    btn.textContent = '提交中…';
-    if (hint) hint.textContent = '';
-
-    const result = await submitScore({
-      nickname:      this.nickname,
-      mode:          this.currentMode,
-      score:         this._lastGameResult.score,
-      apples_eaten:  this._lastGameResult.apples,
-      level_reached: this._lastGameResult.level ?? null,
-    });
-
-    if (result) {
-      btn.textContent = '✅ 已提交';
-      if (hint) hint.textContent = `全球第 ${result.rank} 名`;
-
-      // Save backend-confirmed score as the official global high score
-      const globalKey = this.currentMode === 'level'
-        ? 'snake_global_hs_level'
-        : 'snake_global_hs_infinite';
-      const prevGlobal = parseInt(localStorage.getItem(globalKey) || '0');
-      if (this._lastGameResult.score > prevGlobal) {
-        localStorage.setItem(globalKey, String(this._lastGameResult.score));
-      }
-
-      // Switch lb to current mode and refresh
-      this.lbMode = this.currentMode;
-      this.refreshLeaderboard();
-      this._refreshHome();   // update home 最高分 display
-    } else {
-      btn.disabled   = false;
-      btn.textContent = '🌍 提交到全球排行榜';
-      if (hint) hint.textContent = '提交失敗，請稍後再試';
-    }
-  }
-
-  /** Load and render leaderboard on home screen */
-  async refreshLeaderboard() {
-    const mode   = this.lbMode;
-    const sortBy = this.lbSortBy;
-
-    // Sync tab active states
-    document.querySelectorAll('.lb-tab').forEach(btn => {
-      const on = btn.dataset.mode === mode;
-      btn.classList.toggle('active', on);
-      btn.setAttribute('aria-selected', String(on));
-    });
-    document.querySelectorAll('.lb-sort').forEach(btn => {
-      const on = btn.dataset.sort === sortBy;
-      btn.classList.toggle('active', on);
-      btn.setAttribute('aria-selected', String(on));
-    });
-
-    const list    = document.getElementById('lbList');
-    const loading = document.getElementById('lbLoading');
-    const offline = document.getElementById('lbOffline');
-    if (!list) return;
-
-    if (loading) loading.style.display = 'flex';
-    if (list)    list.style.display    = 'none';
-    if (offline) offline.style.display = 'none';
-
-    const entries = await getLeaderboard(mode, 10, this.nickname || '', sortBy);
-
-    if (!entries || entries.length === 0) {
-      if (loading) loading.style.display = 'none';
-      if (offline) offline.style.display = 'flex';
-      return;
-    }
-
-    const _val = (e) => {
-      if (sortBy === 'apples') return `${e.apples_eaten}顆`;
-      if (sortBy === 'ratio')  return `${(e.ratio ?? 0).toFixed(1)}分/顆`;
-      return e.score.toLocaleString();
-    };
-
-    list.innerHTML = entries.map(entry => `
-      <li class="lb-entry${entry.is_me ? ' lb-me' : ''}">
-        <span class="lb-rank rank-${entry.rank <= 3 ? entry.rank : 'other'}">
-          ${entry.rank <= 3 ? ['🥇', '🥈', '🥉'][entry.rank - 1] : entry.rank}
-        </span>
-        <span class="lb-nick">${_escHtml(entry.nickname)}</span>
-        <span class="lb-score">${_val(entry)}</span>
-      </li>
-    `).join('');
-
-    if (loading) loading.style.display = 'none';
-    if (list)    list.style.display    = 'block';
-  }
-
   /* ── Event Binding ─────────────────────────── */
   _bindAll() {
-    // ── Home ──────────────────────────────────────────
-    const _startOrNick = (mode) => {
-      this.pendingMode = mode;
-      if (!this.nickname) this._openNickScreen();
-      else this.startGame(mode);
-    };
+    // ── Home Mode Cards ───────────────────────────────
+    document.getElementById('btnInfiniteMode')?.addEventListener('click', () => this.startGame('infinite'));
+    document.getElementById('btnLevelMode')?.addEventListener('click',    () => this.startGame('level'));
 
-    document.getElementById('btnInfiniteMode')?.addEventListener('click', () => _startOrNick('infinite'));
-    document.getElementById('btnLevelMode')?.addEventListener('click',    () => _startOrNick('level'));
-
-    // Keyboard shortcut for mode cards
-    ['btnInfiniteMode', 'btnLevelMode', 'btnLadderMode'].forEach(id => {
+    ['btnInfiniteMode', 'btnLevelMode'].forEach(id => {
       document.getElementById(id)?.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.currentTarget.click(); }
       });
     });
 
-    // ── Ladder Mode ────────────────────────────────
-    document.getElementById('btnLadderMode')?.addEventListener('click', () => {
-      this.showScreen('ladder-lobby');
-      // Pre-fill lobby nickname from the game nickname
-      const nickInput = document.getElementById('ladderNickInput');
-      if (nickInput && this.nickname) nickInput.value = this.nickname;
-      // Create & connect ladder instance (one per session)
-      if (!window.ladderGame) {
-        window.ladderGame = new window.LadderGame();
-      } else {
-        // Reset UI for re-entry
-        document.getElementById('lbCreate')?.classList.remove('hidden');
-        document.getElementById('lbWaiting')?.classList.add('hidden');
-      }
-    });
-
-    document.getElementById('btnChangeNickname')?.addEventListener('click', () => {
-      this.pendingMode = null;
-      this._openNickScreen();
-    });
-
-    // ── Play Again: keep same mode ────────────────────
-    document.getElementById('btnPlayAgain')?.addEventListener('click', () => {
-      this.startGame(this.currentMode);
-    });
-
-    // ── Grid Size Selector ─────────────────────────────────
+    // ── Grid Size Selector ────────────────────────────
     const _applyGridSize = (size) => {
       this.gridSize = size;
       localStorage.setItem('snake_grid_size', String(size));
@@ -1231,14 +980,13 @@ class App {
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
     };
-    _applyGridSize(this.gridSize);  // restore saved preference on boot
+    _applyGridSize(this.gridSize);
     document.querySelectorAll('.grid-sel-btn').forEach(btn => {
       btn.addEventListener('click', () => _applyGridSize(parseInt(btn.dataset.size)));
     });
 
-    // ── Settings ───────────────────────────────────────────────
+    // ── Settings & Rules ──────────────────────────────
     document.getElementById('btnOpenSettings')?.addEventListener('click', () => {
-      // Sync grid-sel-btn state for settings page too
       document.querySelectorAll('#screen-settings .grid-sel-btn').forEach(btn => {
         const active = parseInt(btn.dataset.size) === this.gridSize;
         btn.classList.toggle('grid-active', active);
@@ -1259,7 +1007,6 @@ class App {
     // Rules mode tab switcher
     document.querySelectorAll('.rules-mode-tab').forEach(tab => {
       tab.addEventListener('click', () => {
-        // Deactivate all tabs and hide all panels
         document.querySelectorAll('.rules-mode-tab').forEach(t => {
           t.classList.remove('active');
           t.setAttribute('aria-selected', 'false');
@@ -1267,92 +1014,36 @@ class App {
         document.querySelectorAll('.rules-mode-panel').forEach(p => {
           p.style.display = 'none';
         });
-        // Activate clicked tab and matching panel
         tab.classList.add('active');
         tab.setAttribute('aria-selected', 'true');
-        const panelId = tab.dataset.panel;
-        const panel = document.getElementById(panelId);
-        if (panel) { panel.style.display = ''; }
+        const panel = document.getElementById(tab.dataset.panel);
+        if (panel) panel.style.display = '';
       });
     });
 
     document.querySelectorAll('.theme-option').forEach(btn => {
       btn.addEventListener('click', () => this._applyTheme(btn.dataset.theme));
     });
-    // Settings page grid buttons share the same _applyGridSize helper
-    document.querySelectorAll('#screen-settings .grid-sel-btn').forEach(btn => {
-      btn.addEventListener('click', () => _applyGridSize(parseInt(btn.dataset.size)));
-    });
-
-    // ── Leaderboard tabs (mobile-safe touchend + click) ──────────
-    /**
-     * On iOS Safari, 'click' inside a scrollable container can be swallowed
-     * if the OS decides the gesture was a scroll intent.  Using 'touchend'
-     * fires immediately and bypasses that heuristic.  We suppress the
-     * subsequent ghost-click with a short flag.
-     */
-    const _addTouchClick = (el, handler) => {
-      let _touchHandled = false;
-      el.addEventListener('touchend', (e) => {
-        e.preventDefault();      // stop ghost click
-        _touchHandled = true;
-        handler();
-        setTimeout(() => { _touchHandled = false; }, 600);
-      }, { passive: false });
-      el.addEventListener('click', () => {
-        if (!_touchHandled) handler();
-      });
-    };
-
-    document.querySelectorAll('.lb-tab').forEach(btn => {
-      _addTouchClick(btn, () => {
-        this.lbMode = btn.dataset.mode;
-        this.refreshLeaderboard();
-      });
-    });
-    document.querySelectorAll('.lb-sort').forEach(btn => {
-      _addTouchClick(btn, () => {
-        this.lbSortBy = btn.dataset.sort;
-        this.refreshLeaderboard();
-      });
-    });
-
-    // ── Nickname ──────────────────────────────────────
-    const nickInput = document.getElementById('nicknameInput');
-    nickInput?.addEventListener('input', () => {
-      const counter = document.getElementById('nicknameCounter');
-      if (counter) counter.textContent = `${nickInput.value.length} / 16`;
-    });
-
-    nickInput?.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') this._confirmNick();
-    });
-
-    document.getElementById('btnConfirmNickname')?.addEventListener('click', () => {
-      this._confirmNick();
-    });
-
-    document.getElementById('btnSkipNickname')?.addEventListener('click', () => {
-      this._setNick(randomNickname(), true);
-      this._afterNick();
-    });
 
     // ── Pause / Resume ────────────────────────────────
     document.getElementById('btnPause')?.addEventListener('click', () => {
       if (!this.game?.running) return;
       this.game.pause();
-      document.getElementById('pauseOverlay').style.display = 'flex';
+      const overlay = document.getElementById('pauseOverlay');
+      if (overlay) overlay.style.display = 'flex';
     });
 
     document.getElementById('btnResume')?.addEventListener('click', () => {
       if (!this.game?.paused) return;
       this.game.resume();
-      document.getElementById('pauseOverlay').style.display = 'none';
+      const overlay = document.getElementById('pauseOverlay');
+      if (overlay) overlay.style.display = 'none';
     });
 
     document.getElementById('btnQuit')?.addEventListener('click', () => {
       if (this.game) { this.game.stop(); this.game = null; }
-      document.getElementById('pauseOverlay').style.display = 'none';
+      const overlay = document.getElementById('pauseOverlay');
+      if (overlay) overlay.style.display = 'none';
       this._refreshHome();
       this.showScreen('home');
     });
@@ -1360,10 +1051,6 @@ class App {
     // ── Game Over ─────────────────────────────────────
     document.getElementById('btnPlayAgain')?.addEventListener('click', () => {
       this.startGame(this.currentMode);
-    });
-
-    document.getElementById('btnSubmitScore')?.addEventListener('click', () => {
-      this.handleSubmitScore();
     });
 
     document.getElementById('btnHome')?.addEventListener('click', () => {
@@ -1380,22 +1067,20 @@ class App {
     };
 
     document.addEventListener('keydown', (e) => {
-      // Pause / unpause
       if (e.key === ' ' || e.key === 'Escape') {
         e.preventDefault();
         if (this.currentScreen !== 'game' || !this.game) return;
         const overlay = document.getElementById('pauseOverlay');
         if (this.game.paused) {
           this.game.resume();
-          overlay.style.display = 'none';
+          if (overlay) overlay.style.display = 'none';
         } else if (this.game.running) {
           this.game.pause();
-          overlay.style.display = 'flex';
+          if (overlay) overlay.style.display = 'flex';
         }
         return;
       }
 
-      // Direction
       if (this.currentScreen !== 'game' || !this.game?.running) return;
       const dir = KEY_DIR[e.key];
       if (dir) {
@@ -1403,12 +1088,6 @@ class App {
         this.game.setDirection(dir);
       }
     });
-
-    // ── Touch / Swipe ── handled by VirtualJoystick on #screen-game ──────────
-    // (canvas-only swipe removed; full-screen drag now handled in VirtualJoystick._bind)
-
-    // ── D-pad replaced by VirtualJoystick (see VirtualJoystick class) ────
-    // Joystick is initialised in App constructor after DOM ready.
 
     // ── Window Resize ─────────────────────────────────
     window.addEventListener('resize', () => {
@@ -1418,21 +1097,16 @@ class App {
     });
 
     // ── PWA install prompt ────────────────────────────
-    let deferredPrompt = null;
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
-      deferredPrompt = e;
-      // Could show a subtle install banner here in future
       console.log('[PWA] Install prompt available');
     });
 
     window.addEventListener('appinstalled', () => {
-      deferredPrompt = null;
       console.log('[PWA] App installed successfully');
     });
   }
 }
-
 
 /* ==========================================================
    Virtual Joystick
@@ -1449,8 +1123,8 @@ class VirtualJoystick {
     this.active    = false;
     this.centerX   = 0;
     this.centerY   = 0;
-    this.maxTravel = 38;  // max knob displacement from centre (px)
-    this.threshold = 15;  // min drag distance to register a direction
+    this.maxTravel = 38;
+    this.threshold = 15;
     if (this.base) {
       this._bind();
       this._loadSide();
@@ -1471,14 +1145,10 @@ class VirtualJoystick {
   }
 
   _bind() {
-    // ── Full-screen touch on #screen-game ────────────────────
-    // The joystick knob is a visual indicator; the whole game screen is the control area.
     const screen = document.getElementById('screen-game');
 
     const _onStart = (e) => {
-      // Only when game is running and not paused
       if (!window.snakeApp?.game?.running || window.snakeApp?.game?.paused) return;
-      // Ignore touches on UI overlays and settings
       if (e.target.closest('.game-hud, #pauseOverlay, #levelCompleteOverlay, .joy-cfg-btn, .joy-settings-panel')) return;
       e.preventDefault();
       this._startDrag(e.touches[0]);
@@ -1497,7 +1167,7 @@ class VirtualJoystick {
     screen?.addEventListener('touchend',    _onEnd);
     screen?.addEventListener('touchcancel', _onEnd);
 
-    // ── Mouse fallback for desktop testing ──────────────────
+    // Mouse fallback for desktop testing
     document.addEventListener('mousedown', (e) => {
       if (window.snakeApp?.currentScreen !== 'game') return;
       if (!window.snakeApp?.game?.running || window.snakeApp?.game?.paused) return;
@@ -1507,7 +1177,7 @@ class VirtualJoystick {
     window.addEventListener('mousemove', (e) => { if (this.active) this._moveDrag(e); });
     window.addEventListener('mouseup',   ()  => { if (this.active) this._endDrag(); });
 
-    // ── Settings cog ────────────────────────────────────────
+    // Settings cog
     document.getElementById('btnJoySettings')?.addEventListener('click', (e) => {
       e.stopPropagation();
       document.getElementById('joySettingsPanel')?.classList.toggle('hidden');
@@ -1523,7 +1193,6 @@ class VirtualJoystick {
       document.getElementById('joySettingsPanel')?.classList.add('hidden');
     });
 
-    // Dismiss settings panel on outside click
     document.addEventListener('pointerdown', (e) => {
       const panel = document.getElementById('joySettingsPanel');
       const cog   = document.getElementById('btnJoySettings');
@@ -1535,8 +1204,7 @@ class VirtualJoystick {
   }
 
   _startDrag(pt) {
-    this.active = true;
-    // Use the touch/click point as the drag origin (full-screen mode)
+    this.active  = true;
     this.centerX = pt.clientX;
     this.centerY = pt.clientY;
     this.knob?.classList.add('dragging');
@@ -1549,14 +1217,12 @@ class VirtualJoystick {
     const dy   = pt.clientY - this.centerY;
     const dist = Math.hypot(dx, dy);
 
-    // Clamp knob within base
     const travel = Math.min(dist, this.maxTravel);
     const angle  = Math.atan2(dy, dx);
     const kx = Math.cos(angle) * travel;
     const ky = Math.sin(angle) * travel;
     this.knob.style.transform = `translate(calc(-50% + ${kx}px), calc(-50% + ${ky}px))`;
 
-    // Register direction only past threshold
     if (dist < this.threshold) return;
     const deg = angle * (180 / Math.PI);
     let dir;
@@ -1583,16 +1249,11 @@ class VirtualJoystick {
    Boot
    ========================================================== */
 document.addEventListener('DOMContentLoaded', () => {
-  // Mount global app instance
   window.snakeApp = new App();
-  // Expose showScreen globally for ladder.js (non-module) to call
   window.showScreen = (id) => window.snakeApp.showScreen(id);
 
   // Virtual joystick (shows on mobile game screen)
   window.snakeApp.joystick = new VirtualJoystick(window.snakeApp);
-
-  // Check backend & load leaderboard on home screen
-  window.snakeApp.refreshLeaderboard('infinite');
 
   // Register Service Worker for PWA offline support
   if ('serviceWorker' in navigator) {
@@ -1600,7 +1261,6 @@ document.addEventListener('DOMContentLoaded', () => {
       .register('./service-worker.js', { scope: './' })
       .then(reg => {
         console.log('[SW] Registered. Scope:', reg.scope);
-        // Notify SW of new version if waiting
         if (reg.waiting) {
           reg.waiting.postMessage({ type: 'SKIP_WAITING' });
         }
@@ -1619,19 +1279,20 @@ document.addEventListener('DOMContentLoaded', () => {
       wakeLock.addEventListener('release', () => { wakeLock = null; });
       console.log('[WakeLock] Acquired');
     } catch (err) {
-      // Silently ignore — wake lock is optional
+      // Silently ignore
     }
   }
 
-  // Re-acquire wake lock when page becomes visible again
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && !wakeLock) {
       acquireWakeLock();
     }
   });
 
-  // Acquire on first game start
   document.getElementById('btnInfiniteMode')?.addEventListener(
+    'click', acquireWakeLock, { once: true }
+  );
+  document.getElementById('btnLevelMode')?.addEventListener(
     'click', acquireWakeLock, { once: true }
   );
 });

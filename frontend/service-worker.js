@@ -6,7 +6,7 @@
 
 'use strict';
 
-const CACHE_VER   = 'v1.5.0';
+const CACHE_VER   = 'v1.6.0';
 const CACHE_NAME  = `greedy-snake-${CACHE_VER}`;
 
 const PRECACHE_URLS = [
@@ -15,8 +15,6 @@ const PRECACHE_URLS = [
   './css/style.css',
   './js/config.js',
   './js/game.js',
-  './js/api.js',
-  './js/ladder.js',
   './manifest.json',
   './assets/icons/icon.svg',
   './assets/icons/icon-192.png',
@@ -68,12 +66,6 @@ self.addEventListener('fetch', (event) => {
 
   // Skip non-GET
   if (req.method !== 'GET') return;
-
-  // Network-first for API calls and WebSocket upgrade requests
-  if (url.pathname.startsWith('/api/') || url.pathname.includes('/ws/')) {
-    event.respondWith(networkFirst(req));
-    return;
-  }
 
   // Skip cross-origin (Google Fonts, etc.)
   if (url.origin !== self.location.origin) {
