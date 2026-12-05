@@ -37,20 +37,6 @@
       <p class="tagline">多平台 · 多模式 · 跨裝置挑戰</p>
     </header>
 
-    <div class="player-bar" id="playerBar">
-      <div class="player-stat">
-        <span class="stat-label">玩家</span>
-        <span class="stat-value green" id="displayNickname">訪客</span>
-      </div>
-      <div class="player-stat">
-        <span class="stat-label">最高分</span>
-        <span class="stat-value gold" id="displayHighScore">0</span>
-      </div>
-      <button class="btn-ghost btn-sm" id="btnChangeNickname" aria-label="更改暱稱">✏️ 改暱稱</button>
-      <button class="btn-ghost btn-sm" id="btnRules"         aria-label="遊戲規則">📖</button>
-      <button class="btn-ghost btn-sm" id="btnOpenSettings" aria-label="設定">⚙️</button>
-    </div>
-
     <!-- Grid Size Selector — above mode cards so it's always visible -->
     <div class="grid-selector" role="group" aria-label="格子大小設定">
       <span class="grid-sel-label">格子大小</span>
@@ -98,38 +84,8 @@
 
     </main>
 
-    <section class="leaderboard-panel" aria-label="全球排行榜">
-      <div class="panel-header">
-        <span class="panel-title">🌐 全球排行榜</span>
-      </div>
-      <!-- Mode tabs: 無限 / 關卡 -->
-      <div class="lb-tabs" role="tablist" aria-label="模式">
-        <button class="lb-tab active" id="lbTabInfinite" data-mode="infinite" role="tab" aria-selected="true">♾ 無限</button>
-        <button class="lb-tab"        id="lbTabLevel"    data-mode="level"    role="tab" aria-selected="false">🎯 關卡</button>
-      </div>
-      <!-- Sort tabs: 分數 / 顆數 / 分/顆 -->
-      <div class="lb-sort-tabs" role="tablist" aria-label="排序">
-        <button class="lb-sort active" id="lbSortScore"  data-sort="score"  role="tab" aria-selected="true">分數</button>
-        <button class="lb-sort"        id="lbSortApples" data-sort="apples" role="tab" aria-selected="false">顆數</button>
-        <button class="lb-sort"        id="lbSortRatio"  data-sort="ratio"  role="tab" aria-selected="false">分顆比率</button>
-      </div>
-      <!-- Loading state -->
-      <div class="lb-loading" id="lbLoading" style="display:none">
-        <div class="lb-spinner"></div>
-        <span>載入中…</span>
-      </div>
-      <!-- Leaderboard entries -->
-      <ol class="lb-list" id="lbList" aria-label="排行榜列表" style="display:none"></ol>
-      <!-- Offline fallback -->
-      <div class="leaderboard-offline" id="lbOffline">
-        <div class="offline-icon">🔌</div>
-        <p>連接後端後啟用全球排行榜</p>
-        <span class="offline-hint">Phase 5 部署後自動啟用</span>
-      </div>
-    </section>
-
     <footer class="home-footer">
-      <span>Greedy Snake PWA · 2026</span>
+      <span>Greedy Snake</span>
     </footer>
 
   </div>
@@ -178,37 +134,6 @@
         </div>
       </section>
 
-    </div>
-  </div>
-
-  <!-- ─────────── NICKNAME SCREEN ─────────── -->
-  <div id="screen-nickname" class="screen" aria-label="設定暱稱" aria-hidden="true">
-    <div class="center-wrapper">
-      <div class="nickname-card">
-        <span class="nickname-emoji" aria-hidden="true">🐍</span>
-        <h2>你的暱稱</h2>
-        <p>留下名字，讓全球看到你的成就<br>或直接跳過使用隨機暱稱</p>
-
-        <div class="input-wrap">
-          <input
-            type="text"
-            id="nicknameInput"
-            placeholder="輸入暱稱（2-16 字）"
-            maxlength="16"
-            autocomplete="off"
-            autocorrect="off"
-            autocapitalize="off"
-            spellcheck="false"
-            aria-label="暱稱輸入框"
-          >
-          <span class="char-count" id="nicknameCounter" aria-live="polite">0 / 16</span>
-        </div>
-
-        <div class="nick-actions">
-          <button class="btn-primary" id="btnConfirmNickname">✅ 開始遊戲</button>
-          <button class="btn-ghost" id="btnSkipNickname">🎲 隨機暱稱</button>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -307,7 +232,6 @@
       <div class="gameover-card">
 
         <div class="go-title" aria-live="assertive">GAME OVER</div>
-        <div class="go-player" id="gameoverNickname">玩家</div>
 
         <div class="result-row">
           <div class="result-cell">
@@ -324,94 +248,11 @@
           </div>
         </div>
 
-        <div class="new-record" id="newRecordBadge" style="display:none" aria-live="polite">
-          🎉 新紀錄！恭喜！
-        </div>
-
-        <!-- Global submit (shown when backend online) -->
-        <div class="submit-row" id="submitRow" style="display:none">
-          <button class="btn-submit-score" id="btnSubmitScore">
-            🌍 提交到全球排行榜
-          </button>
-          <span class="submit-hint" id="submitHint"></span>
-        </div>
-
         <div class="go-actions">
           <button class="btn-primary" id="btnPlayAgain">🔄 再玩一次</button>
           <button class="btn-ghost" id="btnHome">🏠 回主選單</button>
         </div>
 
-      </div>
-    </div>
-  </div>
-
-  <!-- ─────────── LADDER LOBBY ─────────── -->
-  <div id="screen-ladder-lobby" class="screen" aria-label="爬梯競速大廳" aria-hidden="true">
-    <div class="ladder-lobby-wrap">
-      <div class="ladder-lobby-card">
-        <div class="ladder-logo">🏆 爬梯競速</div>
-
-        <!-- Create / Join section -->
-        <div id="lbCreate">
-          <div class="ladder-nickname-row">
-            <label for="ladderNickInput">你的暱稱</label>
-            <input type="text" id="ladderNickInput" placeholder="暱稱（最多16字）" maxlength="16" autocomplete="off">
-          </div>
-          <div class="lb-actions">
-            <button class="btn-primary" id="btnCreateRoom">🏠 建立房間</button>
-          </div>
-          <div class="lb-join-row">
-            <input type="text" id="joinCodeInput" placeholder="房間碼 ABCD" maxlength="4"
-                   style="text-transform:uppercase;letter-spacing:.15em">
-            <button class="btn-ghost" id="btnJoinRoom">🚪 加入</button>
-          </div>
-          <div id="ladderErrCreate" class="ladder-err hidden"></div>
-        </div>
-
-        <!-- Waiting room -->
-        <div id="lbWaiting" class="hidden">
-          <div class="room-code-display">
-            房間碼：<span id="roomCodeDisplay" class="room-code-val">----</span>
-          </div>
-          <div class="lobby-player-list" id="lobbyPlayerList"></div>
-          <button class="btn-primary" id="btnStartGame">🚀 開始遊戲</button>
-          <button class="btn-danger" id="btnCloseRoom" style="display:none">❌ 關閉房間</button>
-          <p class="lobby-hint" id="lobbyHint">等待主機開始…</p>
-        </div>
-
-        <button class="btn-ghost btn-back" id="btnLadderBack">← 返回主選單</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ─────────── LADDER GAME ─────────── -->
-  <div id="screen-ladder-game" class="screen" aria-label="爬梯競速遊戲" aria-hidden="true">
-    <div class="ladder-game-wrap">
-      <!-- HUD -->
-      <div class="ladder-hud" id="ladderHUD">
-        <div class="hud-scores" id="ladderScores"></div>
-      </div>
-      <!-- Canvas -->
-      <div class="canvas-wrap">
-        <canvas id="ladderCanvas" aria-label="爬梯競速遊戲畫面"></canvas>
-      </div>
-      <!-- Host early-start during selection phase (shown only to host) -->
-      <div class="ladder-sel-host hidden" id="ladderSelHost">
-        <button class="btn-primary" id="btnForceStart">🚀 大家選好了，立即開始！</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ─────────── LADDER RESULTS ─────────── -->
-  <div id="screen-ladder-results" class="screen" aria-label="爬梯競速結果" aria-hidden="true">
-    <div class="center-wrapper">
-      <div class="results-card">
-        <div class="results-title">🏆 比賽結果</div>
-        <div class="results-list" id="ladderResultsList"></div>
-        <div class="results-actions">
-          <button class="btn-primary" id="btnPlayAgainLadder">🔄 再來一局</button>
-          <button class="btn-ghost"   id="btnResultsHome">🏠 回主選單</button>
-        </div>
       </div>
     </div>
   </div>
@@ -508,27 +349,7 @@
           </ul>
         </section>
 
-        <!-- Ratio -->
-        <section class="rules-section">
-          <h3 class="rules-section-title">📈 分顆比率算法</h3>
-          <p class="rules-desc">分顆比率為《<strong>總分 ÷ 吃到顆數</strong>》，反映平均每顆蘋果的得分效率：</p>
-          <ul class="rules-list">
-            <li>分顆比率越高，代表你每顆蘋果平均拿到的分越高，路徑規劃越好。</li>
-            <li>完全不連擊時：<strong>10.0</strong>（每顆 10 分）。</li>
-            <li>全程保持連擊時：平均可超過 <strong>100+</strong> 分/顆。</li>
-            <li><strong>算式：</strong> <code>分顆比率 = 總分 ÷ 吃到顆數</code></li>
-          </ul>
-          <div class="ratio-example">
-            <span>範例：總分 520，吃到 26 顆</span>
-            <span class="ratio-result">520 ÷ 26 = <strong>20.0</strong> 分/顆</span>
-          </div>
-        </section>
-
       </div>
-
-
-
-
     </div>
   </div>
 
