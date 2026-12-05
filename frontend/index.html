@@ -34,8 +34,12 @@
         <span class="logo-emoji" aria-hidden="true">🐍</span>
         <h1 class="game-title">GREEDY<br><span>SNAKE</span></h1>
       </div>
-      <p class="tagline">多平台 · 多模式 · 跨裝置挑戰</p>
     </header>
+
+    <div class="player-bar" id="playerBar">
+      <button class="btn-ghost btn-sm" id="btnRules" aria-label="遊戲規則">📖</button>
+      <button class="btn-ghost btn-sm" id="btnOpenSettings" aria-label="設定">⚙️</button>
+    </div>
 
     <!-- Grid Size Selector — above mode cards so it's always visible -->
     <div class="grid-selector" role="group" aria-label="格子大小設定">
@@ -134,10 +138,6 @@
           <span class="hud-label">分數</span>
           <span class="hud-val" id="scoreDisplay">0</span>
         </div>
-        <div class="hud-stat">
-          <span class="hud-label">最高</span>
-          <span class="hud-val" id="bestDisplay">0</span>
-        </div>
       </div>
       <div class="hud-center">
         <span class="hud-mode" id="modeIndicator">♾️ 無限模式</span>
@@ -225,10 +225,6 @@
           <div class="result-cell">
             <span class="result-label">最終分數</span>
             <span class="result-val gold big" id="finalScore">0</span>
-          </div>
-          <div class="result-cell">
-            <span class="result-label">個人最高</span>
-            <span class="result-val white" id="finalBest">0</span>
           </div>
           <div class="result-cell">
             <span class="result-label">吃到蘋果</span>

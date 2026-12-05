@@ -6,7 +6,7 @@
 
 'use strict';
 
-const CACHE_VER   = 'v1.6.0';
+const CACHE_VER   = 'v1.6.1';
 const CACHE_NAME  = `greedy-snake-${CACHE_VER}`;
 
 const PRECACHE_URLS = [
